@@ -103,7 +103,7 @@ plt.close(fig)
 T = wb["Trend"]
 q, blk, im = [], [], []
 for row in T.iter_rows(min_row=5, max_row=14, values_only=True):
-    q.append(row[0]); blk.append(row[2]); im.append(row[6])
+    q.append(row[0]); blk.append(row[3]); im.append(row[7])   # D = Blinkit adj. EBITDA % NOV (formula), H = Instamart % GOV
 fig, ax = plt.subplots(figsize=(9, 4.6))
 ax.plot(q, [v * 100 for v in blk], color=COL["Blinkit"], linewidth=2, marker="o", markersize=5)
 iq = [x for x, v in zip(q, im) if v is not None]

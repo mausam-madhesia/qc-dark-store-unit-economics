@@ -473,9 +473,12 @@ r += 1; section(S, r, "Monthly & payback", 6); r += 1
 mrow(S, SR, r, "m_sc", "Store contribution per month (₹ lakh)", {p: f"={PC[p]}{SR['d_sc']}*365/12/10^5" for p in PLAYERS}, "Daily × 365/12.", NUM2); r += 1
 mrow(S, SR, r, "m_eb", "Fully-loaded EBITDA per store per month (₹ lakh)", {p: f"={PC[p]}{SR['d_eb']}*365/12/10^5" for p in PLAYERS}, "", NUM2); r += 1
 mrow(S, SR, r, "m_margin", "Store contribution margin (% of order value)", {p: f"={PC[p]}{SR['d_sc']}/{PC[p]}{SR['d_ov']}" for p in PLAYERS}, "", PCT); r += 1
-mrow(S, SR, r, "payback", "Payback on ₹2.5 Cr capex (months, store contribution)",
+mrow(S, SR, r, "payback", "Store-level payback (before head-office costs) on ₹2.5 Cr capex, months",
      {p: f'=IF({PC[p]}{SR["m_sc"]}>0,{ref("capex",p)}*100/{PC[p]}{SR["m_sc"]},"Never at this density")' for p in PLAYERS},
-     "Capex (₹ Cr ×100 = ₹ lakh) ÷ monthly store contribution. Uses store-level contribution: the cash a store adds before head-office costs.", NUM1, bold=True); r += 1
+     "Capex (₹ Cr ×100 = ₹ lakh) ÷ monthly store contribution: the cash a store adds BEFORE head-office costs. Use for open/close decisions.", NUM1, bold=True); r += 1
+mrow(S, SR, r, "payback_full", "Fully-loaded payback (after allocated head-office costs) on ₹2.5 Cr capex, months",
+     {p: f'=IF({PC[p]}{SR["m_eb"]}>0,{ref("capex",p)}*100/{PC[p]}{SR["m_eb"]},"Never at this density")' for p in PLAYERS},
+     "Capex ÷ monthly fully-loaded EBITDA per store. Use for whether the network as a whole earns back its capex.", NUM1, bold=True); r += 1
 
 # ---------------------------------------------------------------- Break-even
 BE = model_sheet("Break-even", "How busy does a store need to be? Two thresholds: (1) store break-even — the store covers its own rent, staff "
@@ -588,8 +591,10 @@ srow(r, "be_store", "Break-even orders/day — store level",
      lambda p, s, c: f'=IF({c}{SRW["unit"]}>0,IF({c}{SRW["fixed"]}/{c}{SRW["unit"]}>10000,">10k: unrealistic",{c}{SRW["fixed"]}/{c}{SRW["unit"]}),"Not reachable")', NUM0); r += 1
 srow(r, "be_full", "Break-even orders/day — fully loaded",
      lambda p, s, c: f'=IF({c}{SRW["unit"]}>0,IF(({c}{SRW["fixed"]}+{c}{SRW["ovh"]})/{c}{SRW["unit"]}>10000,">10k: unrealistic",({c}{SRW["fixed"]}+{c}{SRW["ovh"]})/{c}{SRW["unit"]}),"Not reachable")', NUM0); r += 1
-srow(r, "payback", "Store payback (months)",
+srow(r, "payback", "Store-level payback, before head-office costs (months)",
      lambda p, s, c: f'=IF({c}{SRW["sc_day"]}>0,IF({ref("capex",p)}*10^7/({c}{SRW["sc_day"]}*365/12)>120,">10 years",{ref("capex",p)}*10^7/({c}{SRW["sc_day"]}*365/12)),"Never")', NUM1, bold=True); r += 1
+srow(r, "payback_full", "Fully-loaded payback, after head-office costs (months)",
+     lambda p, s, c: f'=IF({c}{SRW["eb_day"]}>0,IF({ref("capex",p)}*10^7/({c}{SRW["eb_day"]}*365/12)>240,">20 years",{ref("capex",p)}*10^7/({c}{SRW["eb_day"]}*365/12)),"Never")', NUM1, bold=True); r += 1
 srow(r, "eb_q", "Company adj. EBITDA, quarterly run-rate (₹ Cr)",
      lambda p, s, c: f"={c}{SRW['eb_po']}*{ref('orders',p)}*10^6*(1+{lv(s,'opsd_pct',p)})/10^7", NUM0, bold=True); r += 1
 SCN.cell(row=r, column=2, value="Company run-rate = EBITDA/order × this quarter's orders, scaled for the density change (store count held). Check: Base column = reported adj. EBITDA (₹184 Cr / −₹895 Cr / Zepto −₹1,248 Cr).").font = Font(name=F, italic=True, size=9)
@@ -605,7 +610,8 @@ for i, p in enumerate(PLAYERS):
     h.font, h.fill = HDR, HDR_FILL
 r += 1
 for key, label, fmt in [("eb_po", "Adj. EBITDA per order", RUPEE), ("eb_m", "Adj. EBITDA margin", PCT),
-                        ("be_full", "Break-even orders/day — fully loaded", NUM0), ("payback", "Store payback (months)", NUM1),
+                        ("be_full", "Break-even orders/day — fully loaded", NUM0), ("payback", "Store-level payback, before head-office costs (months)", NUM1),
+                        ("payback_full", "Fully-loaded payback, after head-office costs (months)", NUM1),
                         ("eb_q", "Company adj. EBITDA, quarterly (₹ Cr)", NUM0)]:
     SCN.cell(row=r, column=2, value=label).font = BLACK
     for i, p in enumerate(PLAYERS):
@@ -729,9 +735,9 @@ for rr in range(lt, lb + 1):
         c.number_format, c.font = "0", BOLD
 SE.cell(row=r, column=2, value="Rank 1 = the lever worth pulling first. Note 10% of net revenue is a bigger ₹ move for Blinkit (₹144 base) than Zepto (₹68).").font = Font(name=F, italic=True, size=9)
 r += 2
-SE.cell(row=r, column=2, value="Table 4 — Zepto: does the ₹13.20 unexplained cost change the verdict?").font = Font(name=F, bold=True, size=11)
+SE.cell(row=r, column=2, value="Table 4 — Zepto: does the ₹13.20 unexplained cost change the STORE-LEVEL verdict?").font = Font(name=F, bold=True, size=11)
 r += 1
-for i, h in enumerate(["Share treated as fixed/overhead", "Contribution per order", "Store break-even orders/day"]):
+for i, h in enumerate(["Share of ₹13.20 treated as a FIXED STORE cost (₹/day held at today's level)", "Contribution per order", "Store-level break-even orders/day"]):
     c = SE.cell(row=r, column=2 + i, value=h)
     c.font, c.fill = HDR, HDR_FILL
 r += 1
@@ -743,44 +749,54 @@ for share in [0, 0.5, 1.0]:
     b = SE.cell(row=r, column=4, value=f'=IF(C{r}>0,({cal("store_fixed_day","Zepto")}+{cal("residual","Zepto")}*B{r}*{cal("opsd","Zepto")})/C{r},"Not reachable")')
     b.number_format = NUM0
     r += 1
-SE.cell(row=r, column=2, value="Today Zepto runs 2,140 orders/store/day — compare.").font = Font(name=F, italic=True, size=9)
+c = SE.cell(row=r, column=2, value="All of it is head-office overhead (outside the store)")
+c.font = BLACK
+u = SE.cell(row=r, column=3, value=f"={cal('net_rev','Zepto')}-{cal('delivery','Zepto')}-{cal('other_var','Zepto')}")
+u.number_format = RUPEE
+b = SE.cell(row=r, column=4, value=f'=IF(C{r}>0,{cal("store_fixed_day","Zepto")}/C{r},"Not reachable")')
+b.number_format = NUM0
+r += 1
+SE.cell(row=r, column=2, value="All rows are STORE-LEVEL break-even (store covers its own costs, before head-office). Today Zepto runs 2,140 orders/store/day — every case is above that.").font = Font(name=F, italic=True, size=9)
 
 # ---------------------------------------------------------------- Trend
 from openpyxl.chart import LineChart, Reference
 T = wb.create_sheet("Trend")
-T["A1"] = "TREND — reported history (inputs in blue; sources on Sources tab B16, B17, I15–I17)"
+T["A1"] = "TREND — reported history (inputs in blue, ratios are formulas; sources on Sources tab B16, B17, I15–I17)"
 T["A1"].font = Font(name=F, bold=True, size=12)
 T["A2"] = "Historical reported series — kept here rather than on Assumptions because they describe the past and do not drive the model."
 T["A2"].font = Font(name=F, italic=True)
 qs = ["Q1FY25", "Q2FY25", "Q3FY25", "Q4FY25", "Q1FY26", "Q2FY26", "Q3FY26", "Q4FY26", "Q1FY27", "Q2FY27"]
-blk_eb = [-0.003, -0.007, -0.074, -0.104, -0.068, -0.016, 0.000, 0.003, 0.006, 0.009]
+blk_eb_cr = [-3, -8, -103, -178, -162, -156, 4, 37, 102, 184]   # ₹ Cr, Eternal letters (verified vs press, see Sources B16)
 blk_nov = [4061, 4928, 6020, 7362, 9203, 11679, 13300, 14386, 17132, 20940]
 im_cm = [None, None, None, -0.056, -0.046, -0.026, -0.0245, -0.018, -0.002, -0.010]
 im_gov = [None, None, None, None, None, 7022, 7938, 7881, 7907, 9230]
 im_eb = [None, None, None, None, None, -849, -908, -858, -778, -895]
 im_opsd = [None, None, None, None, None, 1025, 1034, 1093, 1089, 1192]
-heads = ["Quarter", "Blinkit NOV (₹ Cr)", "Blinkit adj. EBITDA (% NOV)", "Instamart CM (% GOV)",
+heads = ["Quarter", "Blinkit NOV (₹ Cr)", "Blinkit adj. EBITDA (₹ Cr)", "Blinkit adj. EBITDA (% NOV)", "Instamart CM (% GOV)",
          "Instamart GOV (₹ Cr)", "Instamart adj. EBITDA (₹ Cr)", "Instamart adj. EBITDA (% GOV)", "Instamart orders/store/day"]
-header(T, 4, heads, [10, 16, 18, 18, 16, 18, 18, 18])
+header(T, 4, heads, [10, 16, 18, 18, 18, 16, 18, 18, 18])
 for i, q in enumerate(qs):
     rr = 5 + i
     T.cell(row=rr, column=1, value=q).font = BLACK
-    for ci, (series, fmt) in enumerate([(blk_nov, NUM0), (blk_eb, PCT), (im_cm, PCT), (im_gov, NUM0), (im_eb, NUM0)], 2):
+    for ci, (series, fmt) in {2: (blk_nov, NUM0), 3: (blk_eb_cr, NUM0), 5: (im_cm, PCT), 6: (im_gov, NUM0), 7: (im_eb, NUM0)}.items():
         v = series[i]
         c = T.cell(row=rr, column=ci, value=v)
         c.font, c.number_format = BLUE, fmt
+    m = T.cell(row=rr, column=4, value=f"=C{rr}/B{rr}")
+    m.number_format = PCT
     if im_gov[i] is not None:
-        g = T.cell(row=rr, column=7, value=f"=F{rr}/E{rr}")
+        g = T.cell(row=rr, column=8, value=f"=G{rr}/F{rr}")
         g.number_format = PCT
-    o = T.cell(row=rr, column=8, value=im_opsd[i])
+    o = T.cell(row=rr, column=9, value=im_opsd[i])
     o.font, o.number_format = BLUE, NUM0
-T["A16"] = ("Notes: Blinkit moved to an inventory model from Q2FY26, so revenue-based ratios break there; NOV-based margins don't. "
+T["A16"] = ("Notes: Blinkit adj. EBITDA is entered in ₹ Cr and divided by NOV here — broker tables print Q1FY25–Q2FY26 margins as % of REVENUE "
+            "(e.g. Q4FY25 −₹178 Cr = −10.4% of revenue but −2.4% of NOV), which is not comparable after the Q2FY26 inventory-model switch. "
             "Instamart Q3FY26 CM derived (+65 bps QoQ to −1.8%); Q1FY27 = −0.2% (one press report says +0.2%; Swiggy's −82 bps QoQ to −1.0% implies −0.2%). "
             "Instamart Q2FY26–Q1FY27 GOV from press reports of Swiggy letters; EBITDA % reconciles to reported (−12.1%, −11.4%, −10.9%, −9.8%, −9.7%). "
             "Blinkit contribution margin for Q3/Q4 FY26 not shown: not verified from a text source.")
 T["A16"].alignment = Alignment(wrap_text=True)
 T["A16"].font = Font(name=F, italic=True, size=9)
-T.merge_cells("A16:H18")
+T.merge_cells("A16:I18")
 T.row_dimensions[16].height = 30
 
 def line_chart(title, cols, anchor, yfmt="0%"):
@@ -799,8 +815,8 @@ def line_chart(title, cols, anchor, yfmt="0%"):
     ch.y_axis.delete = False
     T.add_chart(ch, anchor)
 
-line_chart("Margin trend: Blinkit adj. EBITDA vs Instamart contribution", [3, 4, 7], "J4")
-line_chart("Instamart orders per store per day", [8], "J20", "#,##0")
+line_chart("Margin trend: Blinkit adj. EBITDA (% NOV) vs Instamart CM & adj. EBITDA (% GOV)", [4, 5, 8], "K4")
+line_chart("Instamart orders per store per day", [9], "K20", "#,##0")
 
 # ---------------------------------------------------------------- Insights
 I = wb.create_sheet("Insights", 0)
@@ -846,7 +862,7 @@ findings = [
      [("Contribution per order before store fixed", lambda p: BEc("unit_cm", p) if p == "Zepto" else None, RUPEE),
       ("₹/order needed for store break-even at 2,140 orders/day", lambda p: f"='Break-even'!{PC[p]}{BR['fixed_day']}/'Break-even'!{PC[p]}{BR['current']}-'Break-even'!{PC[p]}{BR['unit_cm']}" if p == "Zepto" else None, RUPEE),
       ("Gross profit per order", lambda p: f"={cal('net_rev',p)}", RUPEE)],
-     "The fix is margin per order (~₹18 more just to cover store costs; ~₹59 more for EBITDA break-even), not more orders. Holds even if all of the unexplained ₹13.20 is overhead (Sensitivity Table 4). This is the core question for Zepto's IPO story."),
+     "The fix is margin per order (~₹18 more just to cover store costs; ~₹59 more for EBITDA break-even), not more orders. Holds whichever way the unexplained ₹13.20 is treated: as a fixed store cost, store-level break-even is ~7,400 orders/day; as head-office overhead, ~3,500 — both above 2,140 (Sensitivity Table 4). This is the core question for Zepto's IPO story."),
     ("Head-office overhead is similar in ₹/day across players — scale decides who carries it.",
      [("Central overhead per day (₹ Cr)", lambda p: f"={cal('overhead_day',p)}", NUM2),
       ("Central overhead per order", lambda p: f"={cal('overhead',p)}", RUPEE),
