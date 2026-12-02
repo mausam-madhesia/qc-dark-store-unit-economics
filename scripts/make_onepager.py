@@ -38,6 +38,7 @@ def sg(v, d=0):
 opsd, nr, ucm = get("Calibration", "opsd"), get("Calibration", "net_rev"), get("Break-even", "unit_cm")
 eb, be_s, be_f = get("Calibration", "ebitda_rep"), get("Break-even", "be_store"), get("Break-even", "be_full")
 pay = get("Store P&L", "payback")
+pay_full = get("Store P&L", "payback_full")
 fmt_n = lambda v: f"{v:,.0f}" if isinstance(v, (int, float)) else "not reachable"
 fmt_pay = lambda v: f"~{v:.0f} months" if isinstance(v, (int, float)) else "never at today's density"
 
@@ -47,7 +48,8 @@ rows = [["₹ per order (latest quarter)", "Blinkit Q2 FY27", "Instamart Q2 FY27
         ["Contribution per order before store fixed costs", *[f"₹{sg(v,2)}" for v in ucm]],
         ["Adjusted EBITDA per order (reported)", *[f"₹{sg(v,1)}" for v in eb]],
         ["Break-even orders/day: store / fully loaded", *[f"{fmt_n(a)} / {fmt_n(b)}" if isinstance(a,(int,float)) else "not reachable" for a, b in zip(be_s, be_f)]],
-        ["Payback on ₹2.5 Cr store capex", *[fmt_pay(v) for v in pay]]]
+        ["Store-level payback on ₹2.5 Cr capex (before head-office costs)", *[fmt_pay(v) for v in pay]],
+        ["Fully-loaded payback (after head-office costs)", *[fmt_pay(v) if isinstance(v,(int,float)) else "never" for v in pay_full]]]
 tbl = Table([[Paragraph(c, cellb if i == 0 or j == 0 else cell) for j, c in enumerate(r)] for i, r in enumerate(rows)],
             colWidths=[66 * mm, 37 * mm, 37 * mm, 37 * mm])
 tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#D9E1F2")),
@@ -98,7 +100,7 @@ story = [
     Paragraph("55 sourced inputs, each tagged Reported / Derived / Estimate. Compared in ₹ per order because NOV, GOV and NRV "
               "differ. Calibrated so contribution and EBITDA match each filing exactly; costs no company discloses (rent, "
               "staff, delivery for Blinkit/Instamart) are estimates, and the unexplained remainder is shown as a residual. "
-              "Excel model: 775 live formulas, Bear/Base/Bull scenarios, sensitivity grids. Zepto is one period earlier (private).", body),
+              "Excel model: 802 live formulas, Bear/Base/Bull scenarios, sensitivity grids. Zepto is one period earlier (private).", body),
     Spacer(1, 3),
     Paragraph("Sources: Eternal Q1–Q2 FY27 shareholder letters (via HDFC Securities table); Swiggy Q2 FY27 shareholder letter & "
               "press release; Zepto UDRHP-I (June 2026); Upstox, Spherical Insights, Financial Express (rent, wage, rider-pay ranges). "
